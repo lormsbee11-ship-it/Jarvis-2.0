@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>J.A.R.V.I.S. // Personal HUD</title>
+  <style>
+    :root {
+      --bg: #020813;
+      --panel: rgba(5, 22, 46, 0.72);
+      --border: rgba(0, 217, 255, 0.35);
+      --cyan: #00d9ff;
+      --cyan-soft: #7ceeff;
+      --glow: rgba(0, 217, 255, 0.45);
+      --text: #dff8ff;
+      --muted: #7aa7c7;
+      --ok: #38f2af;
+      --warn: #ffb84d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(0, 140, 255, 0.16), transparent 55%),
+        linear-gradient(rgba(0, 217, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 217, 255, 0.04) 1px, transparent 1px),
+        var(--bg);
+      background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+      color: var(--text);
+      min-height: 100vh;
+      padding: env(safe-area-inset-top, 14px) 14px env(safe-area-inset-bottom, 20px);
+      display: flex;
+      justify-content: center;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 0 18px rgba(0, 217, 255, 0.1), inset 0 0 14px rgba(0, 217, 255, 0.06);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand {
+      font-size: 12px;
+      letter-spacing: 0.24em;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .clock {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      text-shadow: 0 0 10px var(--glow);
+    }
+
+    .date {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .voice-pill {
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--cyan-soft);
+      background: rgba(0, 217, 255, 0.08);
+      cursor: pointer;
+    }
+
+    /* Holographic Core */
+    .core-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 10px;
+      position: relative;
+    }
+
+    .core {
+      width: 150px;
+      height: 150px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 2px solid transparent;
+    }
+
+    .r1 {
+      width: 148px; height: 148px;
+      border-top-color: var(--cyan);
+      border-bottom-color: var(--cyan);
+      box-shadow: 0 0 16px var(--glow);
+      animation: spin 9s linear infinite;
+    }
+
+    .r2 {
+      width: 118px; height: 118px;
+      border-left-color: var(--cyan-soft);
+      border-right-color: rgba(0, 217, 255, 0.35);
+      border-style: dashed;
+      animation: spin-rev 6s linear infinite;
+    }
+
+    .r3 {
+      width: 86px; height: 86px;
+      border-top-color: #ffffff;
+      border-left-color: var(--cyan);
+      animation: spin 3.5s linear infinite;
+    }
+
+    .core-center {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, var(--cyan) 55%, rgba(0, 217, 255, 0.15) 100%);
+      box-shadow: 0 0 26px var(--cyan), 0 0 50px rgba(0, 217, 255, 0.5);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+
+    .core.active .r1 { animation-duration: 2.2s; }
+    .core.active .r2 { animation-duration: 1.6s; }
+    .core.active .core-center {
+      transform: scale(1.12);
+      box-shadow: 0 0 36px #ffffff, 0 0 65px var(--cyan);
+    }
+
+    .core-label {
+      margin-top: 10px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--cyan-soft);
+      text-transform: uppercase;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spin-rev { to { transform: rotate(-360deg); } }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.85; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+
+    /* Grid for Weather & Status */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .weather-temp {
+      font-size: 26px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .meta-line {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+      margin-right: 6px;
+    }
+
+    /* Chat */
+    .chat-log {
+      height: 190px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+      margin-bottom: 10px;
+    }
+
+    .msg {
+      font-size: 13.5px;
+      line-height: 1.4;
+      padding: 8px 11px;
+      border-radius: 10px;
+      max-width: 90%;
+    }
+
+    .msg.jarvis {
+      align-self: flex-start;
+      background: rgba(0, 217, 255, 0.1);
+      border: 1px solid rgba(0, 217, 255, 0.28);
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-bottom: 8px;
+      padding-bottom: 2px;
+    }
+
+    .chip {
+      white-space: nowrap;
+      font-size: 11px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(0, 217, 255, 0.08);
+      color: var(--cyan-soft);
+      cursor: pointer;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: rgba(2, 12, 27, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    button.btn {
+      background: rgba(0, 217, 255, 0.16);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      border-radius: 10px;
+      padding: 0 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.btn.listening {
+      background: rgba(255, 80, 80, 0.28);
+      border-color: #ff6b6b;
+    }
+
+    /* Reminders */
+    .rem-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .rem-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(0, 217, 255, 0.06);
+      border: 1px solid rgba(0, 217, 255, 0.18);
+    }
+
+    .rem-item.done span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .rem-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      background: none;
+      border: none;
+      color: var(--cyan-soft);
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="hud">
+    <section class="panel top-bar">
+      <div>
+        <div class="brand">J.A.R.V.I.S. // MK-II</div>
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="date" id="date">Loading date...</div>
+      </div>
+      <button class="voice-pill" id="voiceToggle" type="button">Voice: ON</button>
+    </section>
+
+    <section class="panel core-wrap">
+      <div class="core" id="core" title="Tap to speak">
+        <div class="ring r1"></div>
+        <div class="ring r2"></div>
+        <div class="ring r3"></div>
+        <div class="core-center"></div>
+      </div>
+      <div class="core-label" id="coreLabel">Tap Core or Mic to Speak, Sir</div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Weather</span>
+          <button class="mini-btn" id="refreshWeather" type="button">↻</button>
+        </div>
+        <div class="weather-temp" id="wTemp">--°F</div>
+        <div class="meta-line" id="wDesc">Scanning local atmosphere...</div>
+        <div class="meta-line" id="wExtra"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>System Status</span></div>
+        <div class="status-row"><span><span class="dot"></span>Core</span><span>ONLINE</span></div>
+        <div class="status-row"><span><span class="dot"></span>Voice</span><span id="sVoice">EN-GB</span></div>
+        <div class="status-row"><span><span class="dot"></span>Network</span><span id="sNet">CONNECTED</span></div>
+        <div class="status-row"><span><span class="dot"></span>Reminders</span><span id="sRem">0 ACTIVE</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title"><span>Comms &amp; Assistant</span></div>
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chips">
+        <button class="chip" type="button" data-q="Status report">Status report</button>
+        <button class="chip" type="button" data-q="What is the weather?">Weather</button>
+        <button class="chip" type="button" data-q="What time is it?">Time</button>
+        <button class="chip" type="button" data-q="List my reminders">Reminders</button>
+      </div>
+      <form class="input-row" id="chatForm">
+        <input type="text" id="chatInput" placeholder="Speak or type a command, Sir..." autocomplete="off" />
+        <button class="btn" id="micBtn" type="button">🎙️</button>
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title"><span>Reminders</span></div>
+      <form class="input-row" id="remForm">
+        <input type="text" id="remInput" placeholder="Add a reminder, Sir..." autocomplete="off" />
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <div class="rem-list" id="remList"></div>
+    </section>
+  </main>
+
+  <script>
+    const clockEl = document.getElementById("clock");
+    const dateEl = document.getElementById("date");
+    const coreEl = document.getElementById("core");
+    const coreLabel = document.getElementById("coreLabel");
+    const chatLog = document.getElementById("chatLog");
+    const chatForm = document.getElementById("chatForm");
+    const chatInput = document.getElementById("chatInput");
+    const micBtn = document.getElementById("micBtn");
+    const voiceToggle = document.getElementById("voiceToggle");
+    const remForm = document.getElementById("remForm");
+    const remInput = document.getElementById("remInput");
+    const remList = document.getElementById("remList");
+    const sRem = document.getElementById("sRem");
+    const sNet = document.getElementById("sNet");
+    const sVoice = document.getElementById("sVoice");
+
+    let voiceEnabled = true;
+    let selectedVoice = null;
+    let weatherSummary = "Atmosphere data is currently unavailable, Sir.";
+    let reminders = JSON.parse(localStorage.getItem("jarvis_reminders") || "[]");
+
+    // 1. Clock & Date
+    function updateClock() {
+      const now = new Date();
+      clockEl.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      dateEl.textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+      sNet.textContent = navigator.onLine ? "CONNECTED" : "OFFLINE";
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 2. Calm British-English Voice
+    function pickBritishVoice() {
+      const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+      if (!voices.length) return;
+      selectedVoice =
+        voices.find(v => v.lang === "en-GB" && /daniel|oliver|arthur|george|male|uk/i.test(v.name)) ||
+        voices.find(v => v.lang.startsWith("en-GB")) ||
+        voices.find(v => v.lang.startsWith("en")) ||
+        voices[0];
+      if (selectedVoice) {
+        sVoice.textContent = selectedVoice.lang.toUpperCase();
+      }
+    }
+    if ("speechSynthesis" in window) {
+      pickBritishVoice();
+      speechSynthesis.onvoiceschanged = pickBritishVoice;
+    }
+
+    function speak(text) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      if (selectedVoice) utter.voice = selectedVoice;
+      utter.lang = "en-GB";
+      utter.rate = 0.94;
+      utter.pitch = 0.9;
+      utter.onstart = () => {
+        coreEl.classList.add("active");
+        coreLabel.textContent = "Speaking, Sir...";
+      };
+      utter.onend = () => {
+        coreEl.classList.remove("active");
+        coreLabel.textContent = "Standby — Ready, Sir";
+      };
+      speechSynthesis.speak(utter);
+    }
+
+    voiceToggle.addEventListener("click", () => {
+      voiceEnabled = !voiceEnabled;
+      voiceToggle.textContent = voiceEnabled ? "Voice: ON" : "Voice: OFF";
+      if (!voiceEnabled && "speechSynthesis" in window) speechSynthesis.cancel();
+    });
+
+    // 3. Weather (Free Open-Meteo, no API key required)
+    function weatherCodeText(code) {
+      if (code === 0) return "Clear sky";
+      if (code <= 3) return "Partly cloudy";
+      if (code <= 48) return "Foggy";
+      if (code <= 67) return "Rain";
+      if (code <= 77) return "Snow";
+      if (code <= 82) return "Rain showers";
+      return "Stormy";
+    }
+
+    async function fetchWeather(lat, lon, label) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const c = data.current;
+        const temp = Math.round(c.temperature_2m);
+        const desc = weatherCodeText(c.weather_code);
+        document.getElementById("wTemp").textContent = `${temp}°F`;
+        document.getElementById("wDesc").textContent = `${desc} (${label})`;
+        document.getElementById("wExtra").textContent = `Wind ${Math.round(c.wind_speed_10m)} mph · Humidity ${c.relative_humidity_2m}%`;
+        weatherSummary = `It is currently ${temp} degrees Fahrenheit with ${desc.toLowerCase()} in ${label}, Sir.`;
+      } catch {
+        document.getElementById("wDesc").textContent = "Weather link offline";
+      }
+    }
+
+    function loadWeather() {
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          pos => fetchWeather(pos.coords.latitude, pos.coords.longitude, "Local"),
+          () => fetchWeather(51.5072, -0.1276, "London")
+        );
+      } else {
+        fetchWeather(51.5072, -0.1276, "London");
+      }
+    }
+    document.getElementById("refreshWeather").addEventListener("click", loadWeather);
+    loadWeather();
+
+    // 4. Reminders
+    function saveReminders() {
+      localStorage.setItem("jarvis_reminders", JSON.stringify(reminders));
+      renderReminders();
+    }
+
+    function renderReminders() {
+      remList.innerHTML = "";
+      const activeCount = reminders.filter(r => !r.done).length;
+      sRem.textContent = `${activeCount} ACTIVE`;
+      reminders.forEach((r, idx) => {
+        const div = document.createElement("div");
+        div.className = "rem-item" + (r.done ? " done" : "");
+        const span = document.createElement("span");
+        span.textContent = r.text;
+        const actions = document.createElement("div");
+        actions.className = "rem-actions";
+
+        const doneBtn = document.createElement("button");
+        doneBtn.className = "mini-btn";
+        doneBtn.type = "button";
+        doneBtn.textContent = r.done ? "Undo" : "✓";
+        doneBtn.onclick = () => { reminders[idx].done = !reminders[idx].done; saveReminders(); };
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "mini-btn";
+        delBtn.type = "button";
+        delBtn.textContent = "✕";
+        delBtn.onclick = () => { reminders.splice(idx, 1); saveReminders(); };
+
+        actions.append(doneBtn, delBtn);
+        div.append(span, actions);
+        remList.appendChild(div);
+      });
+    }
+
+    remForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const text = remInput.value.trim();
+      if (!text) return;
+      reminders.unshift({ text, done: false });
+      remInput.value = "";
+      saveReminders();
+      reply(`Reminder logged, Sir: "${text}".`);
+    });
+    renderReminders();
+
+    // 5. Chat Assistant
+    function addMessage(sender, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function reply(text) {
+      addMessage("jarvis", text);
+      speak(text);
+    }
+
+    function handleCommand(raw) {
+      const text = raw.trim();
+      if (!text) return;
+      addMessage("user", text);
+      const q = text.toLowerCase();
+
+      if (q.startsWith("remind me to ") || q.startsWith("add reminder ")) {
+        const item = text.replace(/^(remind me to|add reminder)\s+/i, "").trim();
+        if (item) {
+          reminders.unshift({ text: item, done: false });
+          saveReminders();
+          return reply(`Very well, Sir. I've added "${item}" to your reminders.`);
+        }
+      }
+
+      if (q.includes("time")) {
+        const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        return reply(`The time is ${t}, Sir.`);
+      }
+      if (q.includes("date") || q.includes("day")) {
+        const d = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+        return reply(`Today is ${d}, Sir.`);
+      }
+      if (q.includes("weather") || q.includes("temperature")) {
+        return reply(weatherSummary);
+      }
+      if (q.includes("status")) {
+        const active = reminders.filter(r => !r.done).length;
+        return reply(`All systems are nominal, Sir. Network is ${navigator.onLine ? "online" : "offline"}, and you have ${active} active reminder${active === 1 ? "" : "s"}.`);
+      }
+      if (q.includes("reminder")) {
+        const active = reminders.filter(r => !r.done);
+        if (!active.length) return reply("You have no pending reminders, Sir.");
+        return reply(`You have ${active.length} active reminder${active.length === 1 ? "" : "s"}, Sir: ${active.map(r => r.text).join("; ")}.`);
+      }
+      if (q.includes("hello") || q.includes("hi") || q.includes("jarvis")) {
+        return reply("At your service, Sir. How may I assist you?");
+      }
+      return reply("Understood, Sir. You can ask me for the time, date, weather, a status report, or say 'Remind me to...' to save a task.");
+    }
+
+    chatForm.addEventListener("submit", e => {
+      e.preventDefault();
+      handleCommand(chatInput.value);
+      chatInput.value = "";
+    });
+
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => handleCommand(btn.dataset.q));
+    });
+
+    // 6. Microphone Speech Recognition
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        micBtn.classList.add("listening");
+        coreEl.classList.add("active");
+        coreLabel.textContent = "Listening, Sir...";
+      };
+      recognition.onend = () => {
+        micBtn.classList.remove("listening");
+        coreEl.classList.remove("active");
+        coreLabel.textContent = "Standby — Ready, Sir";
+      };
+      recognition.onresult = e => {
+        const transcript = e.results[0][0].transcript;
+        handleCommand(transcript);
+      };
+      recognition.onerror = () => {
+        reply("Apologies, Sir. I could not hear you clearly.");
+      };
+    }
+
+    function startListening() {
+      if (!recognition) {
+        return reply("Microphone recognition is unavailable in this browser, Sir. Please type your command below.");
+      }
+      try { recognition.start(); } catch {}
+    }
+
+    micBtn.addEventListener("click", startListening);
+    coreEl.addEventListener("click", startListening);
+
+    // Initial greeting
+    addMessage("jarvis", "Good day, Sir. J.A.R.V.I.S. systems are online and awaiting your command.");
+  </script>
+</body>
+</html>
